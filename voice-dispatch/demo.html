@@ -3,6 +3,11 @@
 <title>Диспетчер смены · Т24</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f1f4ef;color:#192c24;font:17px/1.5 "Segoe UI",sans-serif}main{max-width:750px;margin:5vh auto;padding:24px}section{background:white;border-radius:16px;padding:24px;margin:24px 0}h1{font:500 clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:8px 0}h2{font-size:20px}button,input,select{font:inherit;padding:9px 14px;border:1px solid #708478;border-radius:8px}button{cursor:pointer;background:#205239;color:white;margin:4px 4px 4px 0}input{max-width:100%;width:100%;margin:8px 0}button:disabled{opacity:.48}small{color:#46604f}li{padding:4px 0}</style>
 <main><small>GO МСВ · Учебная смена</small><h1>Диспетчер Т24</h1><p>Репетиция звонка с вымышленными сотрудниками. Вы играете роль сотрудника. Журнал действует до перезапуска страницы.</p>
+<section><h2>Голос диспетчера</h2>
+<label for="voice">Голос</label> <select id="voice" style="max-width:100%"><option value="">Автоматически · русский</option></select>
+<p><label for="rate">Скорость</label> <select id="rate"><option value="0.75">0,75× · медленно</option><option value="0.9">0,9× · спокойно</option><option value="1" selected>1× · обычно</option><option value="1.15">1,15× · быстрее</option><option value="1.3">1,3× · быстро</option></select></p>
+<button id="preview">Послушать пример</button><button id="quiet">Остановить</button>
+<p id="voiceInfo" role="status"></p></section>
 <section><label for="scenario">Предложение</label> <select id="scenario"><option>Дополнительная смена</option><option>Заявка технику</option></select>
 <button id="start">Начать заново</button><h2 id="who"></h2><p id="prompt" aria-live="polite"></p><button id="speak">Озвучить</button><button id="listen">Ответить голосом</button><p id="hint" role="status"></p>
 <form id="form"><label for="answer">Или введите реплику сотрудника</label><input id="answer" autocomplete="off" placeholder="Например, «да, согласна»"><button id="send">Передать ответ</button><button type="button" id="miss">Нет ответа</button></form></section>
@@ -66,7 +71,40 @@ function start() {
 el('start').onclick=start;el('scenario').onchange=start;
 el('form').onsubmit=e=>{e.preventDefault();const answer=el('answer').value.trim();if(answer)respond(answer);el('answer').value='';};
 el('miss').onclick=()=>{stopAudio();next('нет ответа');};
-el('speak').onclick=()=>{stopAudio();if(!window.speechSynthesis){el('hint').textContent='Озвучивание недоступно в этом браузере.';return;}const phrase=new SpeechSynthesisUtterance(el('prompt').textContent);phrase.lang='ru-RU';window.speechSynthesis.speak(phrase);};
+const synth = window.speechSynthesis;
+function refreshVoices() {
+  const menu = el('voice');
+  const selected = menu.value;
+  menu.length = 1;
+  const voices = synth?.getVoices() || [];
+  const russian = voice => /^ru(?:[-_]|$)/i.test(voice.lang);
+  for (const voice of voices.slice().sort((a,b)=>Number(russian(b))-Number(russian(a)))) {
+    menu.add(new Option(voice.name+' · '+voice.lang, voice.voiceURI));
+  }
+  if (voices.some(voice=>voice.voiceURI===selected)) menu.value=selected;
+  el('voiceInfo').textContent = !synth ? 'Озвучивание недоступно в этом браузере.' :
+    voices.length ? 'Русских голосов в списке: '+voices.filter(russian).length+'. Список зависит от устройства.' :
+    'Пока доступен автоматический выбор голоса.';
+}
+function speak(text) {
+  stopAudio();
+  if (!synth) return;
+  const phrase = new SpeechSynthesisUtterance(text);
+  const voice = synth.getVoices().find(item=>item.voiceURI===el('voice').value);
+  if (voice) phrase.voice=voice;
+  phrase.lang=voice?.lang || 'ru-RU';
+  phrase.rate=Number(el('rate').value);
+  phrase.onerror=event=>{
+    if (!['canceled','interrupted'].includes(event.error))
+      el('voiceInfo').textContent='Не удалось воспроизвести голос. Попробуйте другой вариант.';
+  };
+  synth.speak(phrase);
+}
+el('preview').onclick=()=>speak('Здравствуйте! Это диспетчер отеля. Вы можете выйти завтра на смену с одиннадцати до пятнадцати часов?');
+el('quiet').onclick=()=>synth?.cancel();
+el('speak').onclick=()=>speak(el('prompt').textContent);
+synth?.addEventListener('voiceschanged',refreshVoices);
+refreshVoices();
 el('listen').onclick=()=>{
   stopAudio();const Voice=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Voice){el('hint').textContent='Введите ответ текстом. Распознавание речи недоступно.';return;}
