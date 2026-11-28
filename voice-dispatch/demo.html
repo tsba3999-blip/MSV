@@ -5,7 +5,7 @@
 <main><small>GO МСВ · Учебная смена</small><h1>Диспетчер Т24</h1><p>Репетиция звонка с вымышленными сотрудниками. Вы играете роль сотрудника. Журнал действует до перезапуска страницы.</p>
 <section><h2>Голос диспетчера</h2>
 <label for="voice">Голос</label> <select id="voice" style="max-width:100%"><option value="">Автоматически · русский</option></select>
-<p><label for="rate">Скорость</label> <select id="rate"><option value="0.75">0,75× · медленно</option><option value="0.9">0,9× · спокойно</option><option value="1" selected>1× · обычно</option><option value="1.15">1,15× · быстрее</option><option value="1.3">1,3× · быстро</option></select></p>
+<p><label for="rate">Скорость</label> <select id="rate"><option value="0.75">0,75× · медленно</option><option value="0.9">0,9× · спокойно</option><option value="1">1× · обычно</option><option value="1.15">1,15× · быстрее</option><option value="1.3" selected>1,3× · быстро</option></select></p>
 <button id="preview">Послушать пример</button><button id="quiet">Остановить</button>
 <p id="voiceInfo" role="status"></p></section>
 <section><label for="scenario">Предложение</label> <select id="scenario"><option>Дополнительная смена</option><option>Заявка технику</option></select>
@@ -72,6 +72,8 @@ el('start').onclick=start;el('scenario').onchange=start;
 el('form').onsubmit=e=>{e.preventDefault();const answer=el('answer').value.trim();if(answer)respond(answer);el('answer').value='';};
 el('miss').onclick=()=>{stopAudio();next('нет ответа');};
 const synth = window.speechSynthesis;
+let manualVoice = false;
+el('voice').onchange = () => { manualVoice = true; };
 function refreshVoices() {
   const menu = el('voice');
   const selected = menu.value;
@@ -81,7 +83,12 @@ function refreshVoices() {
   for (const voice of voices.slice().sort((a,b)=>Number(russian(b))-Number(russian(a)))) {
     menu.add(new Option(voice.name+' · '+voice.lang, voice.voiceURI));
   }
-  if (voices.some(voice=>voice.voiceURI===selected)) menu.value=selected;
+  if (manualVoice) {
+    menu.value = voices.some(voice=>voice.voiceURI===selected) ? selected : '';
+  } else {
+    const pavel = voices.find(voice=>russian(voice) && /Microsoft.*Pavel/i.test(voice.name));
+    menu.value = pavel?.voiceURI || '';
+  }
   el('voiceInfo').textContent = !synth ? 'Озвучивание недоступно в этом браузере.' :
     voices.length ? 'Русских голосов в списке: '+voices.filter(russian).length+'. Список зависит от устройства.' :
     'Пока доступен автоматический выбор голоса.';
