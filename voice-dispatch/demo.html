@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Диспетчер смены · Т24</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4ef;color:#192c24;font:17px/1.5 "Segoe UI",sans-serif}main{max-width:750px;margin:5vh auto;padding:24px}section{background:white;border-radius:16px;padding:24px;margin:24px 0}h1{font:500 clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:8px 0}h2{font-size:20px}button,input,select{font:inherit;padding:9px 14px;border:1px solid #708478;border-radius:8px}button{cursor:pointer;background:#205239;color:white;margin:4px 4px 4px 0}input{max-width:100%;width:100%;margin:8px 0}button:disabled{opacity:.48}small{color:#46604f}li{padding:4px 0}</style>
+<main><small>GO МСВ · Учебная смена</small><h1>Диспетчер Т24</h1><p>Репетиция звонка с вымышленными сотрудниками. Вы играете роль сотрудника. Журнал действует до перезапуска страницы.</p>
+<section><label for="scenario">Предложение</label> <select id="scenario"><option>Дополнительная смена</option><option>Заявка технику</option></select>
+<button id="start">Начать заново</button><h2 id="who"></h2><p id="prompt" aria-live="polite"></p><button id="speak">Озвучить</button><button id="listen">Ответить голосом</button><p id="hint" role="status"></p>
+<form id="form"><label for="answer">Или введите реплику сотрудника</label><input id="answer" autocomplete="off" placeholder="Например, «да, согласна»"><button id="send">Передать ответ</button><button type="button" id="miss">Нет ответа</button></form></section>
+<section><h2>Журнал диспетчера</h2><ol id="log" aria-live="polite"></ol></section></main>
+<script>
+const cases = [
+  { people:['Анна','Мария'], offer:'выйти завтра в Т24 с 11:00 до 15:00 на уборку номеров', result:'Смена назначена' },
+  { people:['Игорь','Олег'], offer:'принять заявку на ремонт душа в номере 507 отеля Т24 и приступить в течение двух часов', result:'Заявка принята в работу' }
+];
+function intent(reply) {
+  const words = reply.toLowerCase().replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
+  if (['да','согласен','согласна','да согласен','да согласна','принимаю','подтверждаю'].includes(words)) return 'yes';
+  if (['нет','не могу','нет не могу','отказываюсь'].includes(words)) return 'no';
+  return 'unclear';
+}
+const el = id => document.getElementById(id);
+let job,index,stage,unclear,recognizer;
+function log(message) {
+  const row = document.createElement('li');
+  row.textContent = message;
+  el('log').append(row);
+}
+function stopAudio() {
+  if (recognizer) { recognizer.onresult = null; recognizer.onerror = null; recognizer.abort(); recognizer = null; }
+  window.speechSynthesis?.cancel();
+}
+function display() {
+  const done = stage === 'done';
+  el('who').textContent = done ? 'Обработка завершена' : job.people[index];
+  for (const id of ['speak','listen','answer','send','miss']) el(id).disabled = done;
+  if (!done) el('prompt').textContent = stage === 'confirm' ? 'Проверю, правильно ли я услышал. Вы подтверждаете, что готовы '+job.offer+'?' : 'Здравствуйте, '+job.people[index]+'. Это автоматический диспетчер. Вы можете '+job.offer+'?';
+}
+function next(reason) {
+  log(job.people[index]+ ' — '+reason);
+  index++;
+  unclear=0;
+  if (index === job.people.length) {
+    stage='done'; el('prompt').textContent='Доступные кандидаты закончились. Требуется решение управляющего.'; log(el('prompt').textContent);
+  } else {stage='offer';log('Следующий кандидат — '+job.people[index]);}
+  display();
+}
+function respond(reply) {
+  if(stage==='done') return;
+  stopAudio(); log(job.people[index]+': «'+reply+'»');
+  const result=intent(reply);
+  if(result==='no') return next('отказ');
+  if(result==='unclear') {
+    if(++unclear>=2) return next('однозначного согласия не получено');
+    el('prompt').textContent='Уточните, пожалуйста. Вы готовы '+job.offer+'? Скажите «да» или «нет».';
+    return;
+  }
+  unclear=0;
+  if(stage==='confirm') { stage='done'; el('prompt').textContent=job.result+' — '+job.people[index]+'.';log(el('prompt').textContent); }
+  else stage='confirm';
+  display();
+}
+function start() {
+  stopAudio();job=cases[el('scenario').selectedIndex];index=0;stage='offer';unclear=0;
+  el('log').replaceChildren();el('answer').value='';el('hint').textContent='';log('Предложение для '+job.people[index]);display();
+}
+el('start').onclick=start;el('scenario').onchange=start;
+el('form').onsubmit=e=>{e.preventDefault();const answer=el('answer').value.trim();if(answer)respond(answer);el('answer').value='';};
+el('miss').onclick=()=>{stopAudio();next('нет ответа');};
+el('speak').onclick=()=>{stopAudio();if(!window.speechSynthesis){el('hint').textContent='Озвучивание недоступно в этом браузере.';return;}const phrase=new SpeechSynthesisUtterance(el('prompt').textContent);phrase.lang='ru-RU';window.speechSynthesis.speak(phrase);};
+el('listen').onclick=()=>{
+  stopAudio();const Voice=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Voice){el('hint').textContent='Введите ответ текстом. Распознавание речи недоступно.';return;}
+  const mic=new Voice();recognizer=mic;mic.lang='ru-RU';el('hint').textContent='Произнесите ответ…';
+  mic.onresult=e=>{el('hint').textContent='';respond(e.results[0][0].transcript);};
+  mic.onerror=()=>{el('hint').textContent='Не удалось распознать речь. Повторите или введите ответ.';};
+  try {mic.start();}catch{el('hint').textContent='Микрофон недоступен. Введите ответ.';}
+};
+start();
+</script></html>
