@@ -29,7 +29,7 @@ function wrap(fn, write = false) {
 module.exports = route => {
   route('GET','/api/opening-register',wrap(async uid=>{
     const user=await actor(query,uid); guard(user);
-    const rows=(await query(`SELECT c.*,h.title AS residence_title,u.name AS assignee_name
+    const rows=(await query(`SELECT c.*,to_char(c.due_on,'YYYY-MM-DD') AS due_on,to_char(c.renew_on,'YYYY-MM-DD') AS renew_on,h.title AS residence_title,u.name AS assignee_name
       FROM opening_register c JOIN residences h ON h.id=c.residence_id LEFT JOIN users u ON u.id=c.assignee_id
       WHERE $2='admin' OR ($2='moderator' AND ($3='all' OR c.residence_id=$3))
          OR c.owner_id=$1 OR c.assignee_id=$1
@@ -93,9 +93,9 @@ module.exports = route => {
         input.owner,input.assignee,input.status,input.due,input.renew,JSON.stringify(input.details)];
       const row=(await (edit?q(`UPDATE opening_register SET residence_id=$1,area=$2,stage=$3,kind=$4,title=$5,
         category=$6,owner_id=$7,assignee_id=$8,status=$9,due_on=$10,renew_on=$11,details=$12,
-        revision=revision+1,updated_at=now() WHERE id=$13 RETURNING *`,[...fields,key]):
+        revision=revision+1,updated_at=now() WHERE id=$13 RETURNING *,to_char(due_on,'YYYY-MM-DD') AS due_on,to_char(renew_on,'YYYY-MM-DD') AS renew_on`,[...fields,key]):
         q(`INSERT INTO opening_register(residence_id,area,stage,kind,title,category,owner_id,assignee_id,status,due_on,renew_on,details)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,fields))).rows[0];
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *,to_char(due_on,'YYYY-MM-DD') AS due_on,to_char(renew_on,'YYYY-MM-DD') AS renew_on`,fields))).rows[0];
       return record(q,row,uid);
     });
   }
@@ -108,7 +108,7 @@ module.exports = route => {
     if(!row || (String(row.assignee_id)!==String(uid) && register.access(user,row.residence_id)!=='edit')) register.fail('Карточка не найдена',404);
     if(row.revision!==body?.revision)register.fail('Карточка изменилась. Обновите её.',409);
     if(['done','na'].includes(row.status))register.fail('Карточка уже закрыта',409);
-    const saved=(await q("UPDATE opening_register SET status='done',revision=revision+1,updated_at=now() WHERE id=$1 RETURNING *",[key])).rows[0];
+    const saved=(await q("UPDATE opening_register SET status='done',revision=revision+1,updated_at=now() WHERE id=$1 RETURNING *,to_char(due_on,'YYYY-MM-DD') AS due_on,to_char(renew_on,'YYYY-MM-DD') AS renew_on",[key])).rows[0];
     return record(q,saved,uid);
   }),true));
 };
