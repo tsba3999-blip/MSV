@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Открытие и эксплуатация объекта · GO МСВ</title>
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="form.css">
+<style>
+body{margin:0;background:var(--msv-beige,#f3efe7);color:var(--msv-graphite,#30465a);font-family:var(--msv-font,system-ui)}
+main{max-width:1080px;margin:auto;padding:var(--msv-s24,24px) 16px}h1,h2{margin-top:0}
+section,.opening-card{margin-top:var(--msv-s24,24px);padding:16px;background:#fff;border-radius:16px}
+form,.opening-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.opening-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:12px}
+label{display:grid;gap:4px;min-width:0}label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
+select,input{max-width:100%;min-width:0}fieldset{box-sizing:border-box;min-width:0;width:100%;border:1px solid var(--msv-n200);border-radius:12px}
+.opening-card{border:1px solid var(--msv-n200);overflow-wrap:anywhere}
+.opening-actions{margin-top:var(--msv-s24,24px)}[hidden]{display:none!important}
+@media(max-width:620px){.opening-fields{grid-template-columns:1fr}main{padding-inline:12px}}
+</style></head><body><main>
+<a href="staff-library.html">‹ Библиотека</a>
+<h1 class="msv-sub">Открытие и эксплуатация объекта</h1>
+<p role="status" id="opening-status">Загрузка…</p>
+<div id="opening-root" hidden></div>
+</main><script src="opening-register.js" defer></script></body></html>
