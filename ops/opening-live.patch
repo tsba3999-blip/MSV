@@ -1,0 +1,35 @@
+diff --git a/server/index.js b/server/index.js
+index a065421..d168574 100644
+--- a/server/index.js
++++ b/server/index.js
+@@ -51,6 +51,7 @@ require('./routes/english-speech')(router.route);
+ require('./routes/english-learning')(router.route);
+ require('./routes/work-tasks')(router.route);
+ require('./routes/staff-library')(router.route);
++require('./routes/opening-register')(router.route);
+ require('./routes/t24-revenue')(router.route);
+ const cleaningStorage=require('./lib/cleaning-media').store(require('path').resolve(config.uploadDir,'..','cleaning-private'));
+ setInterval(() => cleaningStorage.purge().catch(()=>console.error('[cleaning] Ошибка очистки файлов')),60000).unref();
+@@ -91,6 +92,10 @@ require('./routes/vendor-contracts')(router.route);
+ const vendorReminders=require('./lib/vendor-reminders');
+ backgroundInterval(()=>vendorReminders.sweep().catch(e=>console.error('[vendor-reminders]',e.message)),60*60*1000);
+ backgroundTimeout(()=>vendorReminders.sweep().catch(e=>console.error('[vendor-reminders]',e.message)),15000);
++const openingReminders=require('./lib/opening-reminders');
++const sweepOpening=()=>openingReminders.sweep().catch(e=>console.error('[opening-register]',e.message));
++backgroundInterval(sweepOpening,60*60*1000);
++backgroundTimeout(sweepOpening,20000);
+ 
+ /* Бесплатные брони: раз в десять минут гасим сгоревшие и предупреждаем
+    тех, у кого до конца меньше четырёх часов (решение заказчика 24.09.2026) */
+diff --git a/web/staff-library.html b/web/staff-library.html
+index c8e0fe3..08d4469 100644
+--- a/web/staff-library.html
++++ b/web/staff-library.html
+@@ -115,6 +115,7 @@
+ <header class="work__top"><h1 class="msv-sub work__title">Библиотека</h1></header>
+ <main class="work__body"><div class="library" id="library">
+ <p class="msv-note">Общая база документов и стандартов GO Staff</p>
++<p><a href="staff-opening.html">Открытие и эксплуатация объекта</a></p>
+ <p id="library-status" class="library-status" role="status" aria-live="polite"></p>
+ <div id="library-view"></div>
+ <p id="library-stats" class="msv-note library-stats" aria-live="polite"></p>
